@@ -85,6 +85,9 @@ dialog::backdrop{background:rgba(40,28,14,.45)}
 .gi small{font-size:11px;font-weight:400;color:var(--soft)}
 .gi.done{background:var(--leaf);color:#fff;box-shadow:none}.gi.done small{color:#e6f2dc}
 .gi.prog{box-shadow:inset 0 0 0 2px var(--honey)}
+.gi.fail{background:var(--red);color:#fff;box-shadow:none}.gi.fail small{color:#fde0dc}
+.board.lost{animation:lost .5s ease-in-out 3 alternate}
+@keyframes lost{to{border-color:var(--red);box-shadow:0 0 0 6px var(--red)}}
 .gi.cur{outline:3px solid var(--thick);outline-offset:1px}
 @media(prefers-reduced-motion:reduce){.cell.bad .chip::after{animation:none}.cell.pop .chip{animation:none}.chip{transition:none}}
 </style>
@@ -234,7 +237,7 @@ const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){retu
 const DEF=[1,2,3,4,5,6,7,8,9].map(n=>"img/"+n+".png");
 let imgs=DEF.map((d,i)=>((store.get("wf-imgs")||[])[i])||d);
 // parties en cours et grilles finies, rangées par grille (texte de la grille)
-let games=store.get("wf-g2"),done=store.get("wf-done")||{};
+let games=store.get("wf-g2"),done=store.get("wf-done")||{},fails=store.get("wf-fail")||{};
 if(!games){games={};const old=store.get("wf-games")||{};Object.values(old).forEach(g=>{if(g&&g.puz)games[g.puz]=g});const o1=store.get("wf-game");if(o1&&o1.puz&&!games[o1.puz])games[o1.puz]=o1}
 let cur=store.get("wf-cur")||{l:0,k:0};if(!LV[cur.l]||!LV[cur.l].g[cur.k])cur={l:0,k:0};
 let PUZ,SOL,st,sel=-1,timer=null,tab=cur.l;
@@ -294,14 +297,20 @@ function place(v){
   if(st.err>=3)end(false);
   else if(st.g.join("")==SOL)end(true);
 }
-board.addEventListener("animationend",e=>{const b=e.target.closest(".cell");if(b&&e.animationName=="pop")b.classList.remove("pop")});
+board.addEventListener("animationend",e=>{if(e.target===board){board.classList.remove("lost");return}const b=e.target.closest(".cell");if(b&&e.animationName=="pop")b.classList.remove("pop")});
 function end(w){
   st.over=true;
   if(w){const d=done[PUZ];if(!d||st.t<d.t)done[PUZ]={t:st.t,err:st.err};store.set("wf-done",done)}
+  if(!w){
+    // 3 erreurs : la grille est marquée en rouge dans la liste et repart de zéro
+    fails[PUZ]=(fails[PUZ]||0)+1;store.set("wf-fail",fails);
+    board.classList.remove("lost");void board.offsetWidth;board.classList.add("lost");
+    st=fresh();sel=-1;render();
+  }
   save();
   $("winTitle").textContent=w?"Bravo !":"Oups, 3 erreurs";
-  $("winText").textContent=w?"Grille terminée en "+fmt(st.t)+" avec "+st.err+" erreur"+(st.err>1?"s":"")+".":"La forêt t'attend pour une nouvelle tentative.";
-  $("next").hidden=!w;$("again").textContent=w?"Rejouer":"Recommencer";
+  $("winText").textContent=w?"Grille terminée en "+fmt(st.t)+" avec "+st.err+" erreur"+(st.err>1?"s":"")+".":"La grille repart de zéro. La forêt t'attend pour une nouvelle tentative.";
+  $("next").hidden=!w;$("again").textContent=w?"Rejouer":"C'est reparti";
   $("winDlg").showModal();
 }
 board.addEventListener("click",e=>{const b=e.target.closest(".cell");if(!b)return;sel=+b.dataset.i;render()});
@@ -324,7 +333,7 @@ $("hint").onclick=()=>{
 const restart=()=>{st=fresh();sel=-1;save();render();tick()};
 const open=(l,k)=>{load(l,k);render();tick()};
 $("restart").onclick=restart;
-$("again").onclick=()=>{$("winDlg").close();restart()};
+$("again").onclick=()=>{$("winDlg").close();if(st.over)restart()};
 $("next").onclick=()=>{
   $("winDlg").close();const g=LV[cur.l].g;
   for(let j=1;j<=g.length;j++){const k=(cur.k+j)%g.length;if(!done[g[k].slice(0,81)]){open(cur.l,k);return}}
@@ -338,8 +347,9 @@ function listRender(){
   $("listInfo").textContent=n+" sur "+g.length+" terminée"+(n>1?"s":"");
   $("list").innerHTML=g.map((e,k)=>{
     const p=e.slice(0,81),d=done[p],s=games[p],pr=!d&&s&&s.g.join("")!==p&&!s.over;
-    const cl="gi"+(d?" done":pr?" prog":"")+(tab==cur.l&&k==cur.k?" cur":"");
-    const sub=d?"✓ "+fmt(d.t):pr?"en cours":"à faire";
+    const f=!d&&fails[p];
+    const cl="gi"+(d?" done":f?" fail":pr?" prog":"")+(tab==cur.l&&k==cur.k?" cur":"");
+    const sub=d?"✓ "+fmt(d.t):f?"ratée"+(pr?", en cours":""):pr?"en cours":"à faire";
     return `<button class="${cl}" data-k="${k}">${k+1}<small>${sub}</small></button>`;
   }).join("");
 }
