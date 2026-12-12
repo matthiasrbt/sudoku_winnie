@@ -1,0 +1,14 @@
+Mets ici tes 9 images, carrées de préférence, au format PNG :
+
+1.png  Winnie l'Ourson
+2.png  Porcinet
+3.png  Tigrou
+4.png  Bourriquet
+5.png  Coco Lapin
+6.png  Maître Hibou
+7.png  Maman Gourou
+8.png  Petit Gourou
+9.png  Jean-Christophe
+
+Noms en minuscules, extension .png exactement.
+Le logo de l'écran d'accueil : remplace logo.png (à côté d'index.html), carré 512 x 512.
